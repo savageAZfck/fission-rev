@@ -13,6 +13,7 @@ make build    # build generator, witness checker, renderer, ANE and Verilog tool
 make gen      # regenerate all .cy modules, fixtures and the 4 MiB constant state
 make prove    # run every fail-closed proof harness and render the demo
 make demo     # render and decode-check demo/fission_rev_showcase.mp4 (1080p30, 30 s)
+make demo_hq  # render and decode-check demo/fission_rev_showcase_4k60.mp4 (3840x2160 60 fps, 40 s, AAC)
 ```
 
 `COYOTE` overrides the `coyote-apple` binary path. `FFMPEG` overrides the demo encoder path.
@@ -36,6 +37,7 @@ make demo     # render and decode-check demo/fission_rev_showcase.mp4 (1080p30, 
 | `tools/verilog_export/` | Structural Verilog emitter with one `assign` per gate, gate-netlist simulator and Landauer energy certificate generator (`garbage_bits_max 0`, `landauer_floor_joules 0.0`). |
 | `tools/reactor_witness.rs` | Pure-Rust SHA-256 mutual witness verifier and single-bit tamper check for the two reactor-mesh shards. |
 | `demo/render.rs`, `demo/gfx.rs`, `demo/scenes.rs` | Pure-Rust 1080p30 30-second four-scene renderer producing `demo/fission_rev_showcase.mp4`. |
+| `demo/render_hq.rs`, `demo/hq/` | Pure-Rust 4K60 40-second cinematic renderer with real font atlas, antialiased primitives and procedural 48 kHz stereo soundtrack, producing `demo/fission_rev_showcase_4k60.mp4`. |
 | `tests/prove_*.sh` | Fail-closed harnesses run by `make prove`. |
 
 ## Proof targets
@@ -49,17 +51,23 @@ make prove_reactor_mesh   # SHA-256 mutual witness, seam delta=0, single-bit tam
 make prove_ane_latency    # single-tick <150 us and 10,000-tick p99 <150 us wired-IOSurface ANE bench
 make prove_verilog        # structural Verilog 1 assign/gate, Landauer 0, Verilog==VM parity
 make demo                 # render + decode-check demo/fission_rev_showcase.mp4
+make demo_hq              # render + decode-check demo/fission_rev_showcase_4k60.mp4
+make prove_demo_hq        # decode-check the 4K60 film
 make prove                # all of the above
 ```
 
-## Demo film
+## Demo films
 
-`demo/fission_rev_showcase.mp4` is 1920x1080, H.264, 30 fps, 30 seconds, four scenes:
+`demo/fission_rev_showcase_4k60.mp4` is the full-quality proof film: 3840x2160, H.264 High, 60 fps, 40 seconds, AAC 48 kHz stereo, with intro, four proof scenes and outro. It uses a real font atlas, antialiased primitives and a procedural soundtrack.
+
+`demo/fission_rev_showcase.mp4` is the compact 1920x1080, H.264, 30 fps, 30-second four-scene cut.
+
+Both cover the same four scenes:
 
 1. **3D Core & 6-Group Neutron Kinetics** — 3D core lattice, 6 flux groups, delayed precursors, Doppler feedback, energy delta 0.
 2. **Blind Treaty Warhead Screening** — IAEA cask scan, neutron/gamma spectra against sealed reference template, zero wrong-key collisions, DP budget gate.
 3. **Autonomous Control-Rod Scram** — I-135/Xe-135 poisoning, rod bank insertion, trigger assembly `(1, 0, 0)` recovery.
-4. **Zero-Checkpoint Fission Rewind** — forward/reverse timeline with `MAX DELTA = 0.000000`.
+4. **Zero-Checkpoint Fission Rewind** — forward/reverse trace with trigger tick 13, zero stored snapshots and `MAX|DELTA| = 0.000000`.
 
 ## Honest scope
 
