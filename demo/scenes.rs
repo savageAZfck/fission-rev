@@ -189,14 +189,14 @@ pub fn draw_scene3(c: &mut Canvas, _pre: &Pre, tl: f32) {
     // Rod insertion visualization on the right of the viewport.
     let gx = PX + 650;
     let gy = PY + 120;
-    c.tag(gx, gy, 2, "CONTROL ROD BANK / AUTONOMOUS SCRAM", [0.78, 1.0, 0.88], 0.9);
+    c.tag(gx, gy, 2, "CONTROL ROD BANK / SCRAM", [0.78, 1.0, 0.88], 0.9);
     for r in 0..8 {
         let frac = (drop * (0.55 + 0.05 * r as f32)).clamp(0.0, 1.0);
         let yy = gy + 54 + r as i32 * 48;
         c.text(gx, yy, 2, &format!("ROD {}", r + 1), [0.68, 0.88, 0.80], 0.9);
         bar(c, gx, yy + 18, 310, 8, frac, A3, Some(1.0 - frac));
     }
-    c.tag(gx, PY + 520, 2, "IODINE-135 / XENON-135 POISONING TRANSIENT", [1.0, 0.86, 0.52], 0.92);
+    c.tag(gx, PY + 592, 2, "I-135 / XE-135 POISONING", [1.0, 0.86, 0.52], 0.92);
     c.reset_clip();
     c.frame(PX, PY, PW, PH, A3, 0.9);
     let rows = [

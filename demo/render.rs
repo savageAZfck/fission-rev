@@ -32,9 +32,9 @@ fn main() {
     let mut child = Command::new(&ffmpeg)
         .args([
             "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s",
-            "1920x1080", "-r", "30", "-i", "-", "-c:v", "libx264", "-preset", "medium",
-            "-crf", "16", "-profile:v", "high", "-pix_fmt", "yuv420p", "-movflags",
-            "+faststart", &out,
+            "1920x1080", "-r", "30", "-i", "-", "-c:v", "libx264", "-preset", "slow",
+            "-crf", "10", "-tune", "animation", "-profile:v", "high", "-level", "4.2",
+            "-pix_fmt", "yuv420p", "-movflags", "+faststart", &out,
         ])
         .stdin(Stdio::piped())
         .spawn()
