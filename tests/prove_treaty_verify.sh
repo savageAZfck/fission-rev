@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+source "$(dirname "$0")/lib.sh"
+echo "== prove_treaty_verify =="
+check_kernel src/treaty_verify.cy "$ART/logs/treaty_check.log"
+revcheck_kernel src/treaty_verify.cy "$ART/logs/treaty_revcheck.log"
+rev_emit_kernel src/treaty_verify.cy treaty_verify
+run_kernel src/treaty_verify.cy "$ART/logs/treaty_run.log"
+log="$ART/logs/treaty_run.log"
+assert_line "$log" "treaty_verify_fields 32"
+assert_line "$log" "enc_rev_functions 2"
+assert_line "$log" "treaty_verify_domains nuclear_warhead_screening,iaea_fuel_casks"
+assert_line "$log" "enc_operator_a_label 60"
+assert_line "$log" "enc_operator_b_label 14"
+assert_line "$log" "enc_neutron_acc -48"
+assert_line "$log" "enc_gamma_acc -48"
+assert_line "$log" "enc_mismatch -67"
+assert_line "$log" "enc_warhead_class 4"
+assert_line "$log" "enc_cask_id 17"
+assert_line "$log" "enc_seal_ok 1"
+assert_line "$log" "enc_sealed_reference_template 1"
+assert_line "$log" "enc_reference_neutron_match 1"
+assert_line "$log" "enc_reference_gamma_match 1"
+assert_line "$log" "enc_wrong_key_collisions 0"
+assert_line "$log" "enc_rewind_bit_exact 1"
+assert_line "$log" "blind_operator_stability 1"
+assert_line "$log" "dp_release_epsilon 0.5"
+assert_line "$log" "dp_budget_epsilon 2.0"
+assert_line "$log" "dp_releases 3"
+assert_line "$log" "rewind_max_delta 0"
+assert_line "$log" "recovered 1"
+assert_line "$log" "uncall_rewind 1"
+echo "PASS treaty_verify: 32-field blind warhead + IAEA cask garbled circuit, sealed reference match, DP budget, rewind max|Δ|=0"
+"$COYOTE" enc_rev src/treaty_verify.cy > "$ART/logs/treaty_enc_rev.log" 2>&1 || fail "enc_rev failed"
+elog="$ART/logs/treaty_enc_rev.log"
+assert_has "$elog" "✓ treaty_eval"
+assert_has "$elog" "✓ cask_release"
+assert_line "$elog" "✓ pass — encrypted forward and backward evaluation hold"
+[ "$(grep -c 'faithful=true inverse_labels=true' "$elog")" = "2" ] || fail "enc_rev faithful/inverse_labels count != 2"
+[ "$(grep -c 'wrong-key probes=[0-9]* collisions=0' "$elog")" = "2" ] || fail "enc_rev zero-collision wrong-key probe count != 2"
+if grep -Eq 'wrong-key probes=[0-9]+ collisions=[1-9]' "$elog"; then fail "enc_rev label collision detected"; fi
+echo "PASS enc_rev: treaty_eval + cask_release faithful=true inverse_labels=true wrong-key collisions=0"
+
+"$COYOTE" dp src/treaty_verify.cy > "$ART/logs/treaty_dp.log" 2>&1 || fail "dp failed for treaty_verify.cy"
+dlog="$ART/logs/treaty_dp.log"
+assert_has "$dlog" "screening_release randomized_response ε=0.5"
+assert_has "$dlog" "composed ε=1.500000 δ=0.000e0 via sequential · budget ε=2"
+assert_line "$dlog" "✓ pass — the serving schedule is within the declared privacy budget"
+if grep -Fq "privacy budget violated" "$dlog"; then fail "in-budget dp reported violation"; fi
+sed 's/budget epsilon=2.0/budget epsilon=1.0/' src/treaty_verify.cy > "$ART/logs/treaty_over_budget.cy"
+set +e
+"$COYOTE" dp "$ART/logs/treaty_over_budget.cy" > "$ART/logs/treaty_over_budget_dp.log" 2>&1
+over_rc=$?
+set -e
+[ "$over_rc" -ne 0 ] || fail "over-budget dp did not fail closed"
+assert_has "$ART/logs/treaty_over_budget_dp.log" "privacy budget violated"
+echo "PASS treaty DP: composed ε=1.5 ≤ budget ε=2; over-budget ε=1 fails closed (rc=$over_rc)"
+ane_parity treaty_verify examples/treaty_verify_data.txt examples/treaty_verify_treaty_eval_vm.cy 150
+echo "== prove_treaty_verify PASS =="

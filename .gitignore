@@ -1,0 +1,9 @@
+/build/
+/artifacts/
+/demo/fonts/
+/coyote_out/
+/tools/ane_reactor/target/
+/tools/verilog_export/target/
+*.o
+*.dSYM/
+.DS_Store
