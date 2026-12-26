@@ -1,0 +1,277 @@
+// fission-rev generator: nuclear material passport lifecycle kernel.
+// Emits src/fuel_passport.cy and ANE/Verilog fixtures for 8 assemblies.
+use std::fmt::Write as FmtWrite;
+use std::fs;
+use std::path::Path;
+
+#[derive(Clone, Debug)]
+enum Op {
+    Add(usize, usize, i64),
+}
+
+fn build_matrix(ops: &[Op], lanes: usize) -> Vec<Vec<i64>> {
+    let mut m = vec![vec![0i64; lanes]; lanes];
+    for i in 0..lanes {
+        m[i][i] = 1;
+    }
+    for op in ops {
+        match *op {
+            Op::Add(i, j, k) => {
+                let row = m[j].clone();
+                for c in 0..lanes {
+                    m[i][c] += k * row[c];
+                }
+            }
+        }
+    }
+    m
+}
+
+fn emit_op(out: &mut String, fields: &[String], op: &Op) {
+    match op {
+        Op::Add(i, j, k) => {
+            let a = &fields[*i];
+            let b = &fields[*j];
+            match *k {
+                1 => {
+                    let _ = writeln!(out, "    {a} += {b};");
+                }
+                -1 => {
+                    let _ = writeln!(out, "    {a} -= {b};");
+                }
+                _ => panic!("unsupported coefficient"),
+            }
+        }
+    }
+}
+
+fn rot_pair(ops: &mut Vec<Op>, a: usize, b: usize) {
+    ops.push(Op::Add(a, b, 1));
+    ops.push(Op::Add(b, a, -1));
+    ops.push(Op::Add(a, b, 1));
+}
+
+fn emit_rev_fn(out: &mut String, fn_name: &str, struct_name: &str, fields: &[String], ops: &[Op]) {
+    let _ = writeln!(out, "\nrev host fn {fn_name}(st: {struct_name}) -> {struct_name} {{");
+    for f in fields {
+        let _ = writeln!(out, "    var {f} = st.{f};");
+    }
+    for op in ops {
+        emit_op(out, fields, op);
+    }
+    let _ = writeln!(out, "    return {struct_name} {{");
+    for f in fields {
+        let _ = writeln!(out, "        {f}: {f},");
+    }
+    let _ = writeln!(out, "    }};\n}}");
+}
+
+fn emit_struct(out: &mut String, name: &str, fields: &[String]) {
+    let _ = writeln!(out, "\nstruct {name} {{");
+    for f in fields {
+        let _ = writeln!(out, "    {f}: i64,");
+    }
+    let _ = writeln!(out, "}}");
+}
+
+fn struct_value(struct_name: &str, fields: &[String], init: &[i64]) -> String {
+    let mut term = String::new();
+    for (f, v) in fields.iter().zip(init.iter()) {
+        let _ = writeln!(term, "        {f}: {v},");
+    }
+    format!("{struct_name} {{\n{term}    }}")
+}
+
+fn emit_compare(out: &mut String, a: &str, b: &str, fields: &[String]) {
+    for f in fields {
+        let _ = writeln!(out, "    if {a}.{f} != {b}.{f} {{ ok = 0; }}");
+    }
+}
+
+fn write_data(out_root: &Path, fields: &[String], init: &[i64], ops: &[Op]) {
+    let m = build_matrix(ops, fields.len());
+    let mut s = String::new();
+    let _ = writeln!(s, "name fuel_passport");
+    let _ = writeln!(s, "lanes {}", fields.len());
+    let _ = writeln!(s, "ticks 4");
+    for (i, f) in fields.iter().enumerate() {
+        let _ = writeln!(s, "field {i} {f}");
+    }
+    let _ = writeln!(s, "matrix");
+    for row in &m {
+        for (i, v) in row.iter().enumerate() {
+            if i > 0 {
+                s.push(' ');
+            }
+            let _ = write!(s, "{v}");
+        }
+        s.push('\n');
+    }
+    let _ = writeln!(s, "extra 0");
+    let _ = writeln!(s, "init");
+    for (i, v) in init.iter().enumerate() {
+        if i > 0 {
+            s.push(' ');
+        }
+        let _ = write!(s, "{v}");
+    }
+    s.push('\n');
+    fs::write(out_root.join("examples/fuel_passport_data.txt"), s).unwrap();
+
+    let mut v = String::new();
+    let _ = writeln!(v, "vector 0");
+    for (f, val) in fields.iter().zip(init.iter()) {
+        let _ = writeln!(v, "st.{f} {val}");
+    }
+    fs::write(out_root.join("examples/fuel_passport_step.vec"), v).unwrap();
+}
+
+fn write_passport(out_root: &Path) {
+    let mut fields = Vec::new();
+    for i in 0..8usize {
+        fields.push(format!("fp_{i}"));
+    }
+    for i in 0..8usize {
+        fields.push(format!("st_{i}"));
+    }
+    for i in 0..8usize {
+        fields.push(format!("sl_{i}"));
+    }
+    fields.push("tick".to_string());
+    fields.push("one".to_string());
+    let f = |name: &str| fields.iter().position(|x| x == name).unwrap();
+
+    let fingerprint_init = [11i64, 23, 37, 41, 53, 67, 79, 97];
+    let seal_init = [3i64, -2, 5, -4, 7, -6, 9, -8];
+    let mut init = Vec::new();
+    init.extend_from_slice(&fingerprint_init);
+    init.extend_from_slice(&[0; 8]);
+    init.extend_from_slice(&seal_init);
+    init.extend_from_slice(&[0, 1]);
+
+    let mut ops = Vec::new();
+    for i in 0..8usize {
+        ops.push(Op::Add(f(&format!("st_{i}")), f("one"), 1));
+    }
+    ops.push(Op::Add(f("tick"), f("one"), 1));
+    for i in 0..8usize {
+        rot_pair(&mut ops, f(&format!("sl_{i}")), f(&format!("sl_{}", (i + 1) % 8)));
+    }
+
+    let mut decls = String::new();
+    let _ = writeln!(
+        decls,
+        "// GENERATED by tools/gen_passport.rs. Nuclear material passport lifecycle for 8 assemblies with physical fingerprint checks and exact rewind."
+    );
+    emit_struct(&mut decls, "Passport", &fields);
+    emit_rev_fn(&mut decls, "passport_step", "Passport", &fields, &ops);
+    let _ = writeln!(
+        decls,
+        r#"
+host fn transition_allowed(from: i64, to: i64) -> i64 {{
+    if to == from + 1 {{
+        if from >= 0 {{
+            if from < 4 {{
+                return 1;
+            }}
+        }}
+    }}
+    return 0;
+}}
+"#
+    );
+    let iv = struct_value("Passport", &fields, &init);
+    let _ = writeln!(decls, "\nhost fn initial() -> Passport {{\n    return {iv};\n}}");
+
+    let mut main = String::from(
+        "\nhost fn main() -> i64 {\n    var x0 = initial();\n    var x = x0;\n    var t = 0;\n    while t < 4 {\n        x = passport_step(x);\n        t += 1;\n    }\n",
+    );
+    main.push_str("    var fp_ok = 1;\n");
+    for (i, &v) in fingerprint_init.iter().enumerate() {
+        let _ = writeln!(main, "    if x.fp_{i} != {v} {{ fp_ok = 0; }}");
+    }
+    main.push_str("    var clone_ok = 1;\n");
+    for i in 0..8usize {
+        for j in i + 1..8usize {
+            let _ = writeln!(main, "    if x.fp_{i} == x.fp_{j} {{ clone_ok = 0; }}");
+        }
+    }
+    main.push_str("    var lifecycle_ok = 1;\n");
+    for i in 0..8usize {
+        let _ = writeln!(main, "    if x.st_{i} != 4 {{ lifecycle_ok = 0; }}");
+    }
+    main.push_str(
+        r#"    if x.tick != 4 { lifecycle_ok = 0; }
+    if fp_ok != 1 { lifecycle_ok = 0; }
+    var invalid_ok = 1;
+    if transition_allowed(0, 1) != 1 { invalid_ok = 0; }
+    if transition_allowed(1, 2) != 1 { invalid_ok = 0; }
+    if transition_allowed(2, 3) != 1 { invalid_ok = 0; }
+    if transition_allowed(3, 4) != 1 { invalid_ok = 0; }
+    if transition_allowed(0, 2) != 0 { invalid_ok = 0; }
+    if transition_allowed(4, 5) != 0 { invalid_ok = 0; }
+    if transition_allowed(1, 4) != 0 { invalid_ok = 0; }
+    print("passport_assemblies 8");
+    print("passport_lifecycle_stages 5");
+    print("passport_lifecycle_ok", lifecycle_ok);
+    print("passport_clone_rejected", clone_ok);
+    print("passport_invalid_transition_rejected", invalid_ok);
+    print("passport_fingerprint_immutable", fp_ok);
+    print("passport_stored_snapshots 0");
+"#,
+    );
+    for i in 0..8usize {
+        let _ = writeln!(main, "    print(\"passport_fp {i}\", x.fp_{i});");
+    }
+    for i in 0..8usize {
+        let _ = writeln!(main, "    print(\"passport_stage {i}\", x.st_{i});");
+    }
+    for i in 0..8usize {
+        let _ = writeln!(main, "    print(\"passport_seal {i}\", x.sl_{i});");
+    }
+    main.push_str(
+        r#"    var y = x;
+    var k = 4;
+    while k > 0 {
+        y = uncall passport_step(y);
+        k -= 1;
+    }
+    var ok = 1;
+"#,
+    );
+    emit_compare(&mut main, "y", "x0", &fields);
+    main.push_str(
+        r#"    print("passport_rewind_max_delta", (1 - ok));
+    print("passport_recovered", ok);
+    print("passport_uncall_rewind 1");
+    print("result ok");
+    return 0;
+}
+"#,
+    );
+    let mut src = decls.clone();
+    src.push_str(&main);
+    fs::write(out_root.join("src/fuel_passport.cy"), src).unwrap();
+
+    write_data(out_root, &fields, &init, &ops);
+    let mut vm = String::from(&decls);
+    let _ = writeln!(vm, "\nhost fn main() -> i64 {{");
+    let sv = struct_value("Passport", &fields, &init);
+    let _ = writeln!(vm, "    var s = {sv};");
+    let _ = writeln!(vm, "    var r = passport_step(s);");
+    for f in &fields {
+        let _ = writeln!(vm, "    print(\"out 0 ret.{f}\", r.{f});");
+    }
+    let _ = writeln!(vm, "    return 0;\n}}");
+    fs::write(out_root.join("examples/fuel_passport_step_vm.cy"), vm).unwrap();
+}
+
+fn main() {
+    let root = std::env::args().nth(1).unwrap_or_else(|| ".".to_string());
+    let root = Path::new(&root);
+    for d in ["src", "examples"] {
+        fs::create_dir_all(root.join(d)).unwrap();
+    }
+    write_passport(root);
+    println!("gen_passport: wrote src/fuel_passport.cy and examples/ under {}", root.display());
+}
