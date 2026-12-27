@@ -8,11 +8,29 @@ use std::fs;
 
 #[path = "sha256.rs"]
 mod sha256;
+mod keymaterial;
 
 const HW_LIMIT: i64 = 40;
 const SENSOR_LIMIT: i64 = 20;
 const DEMAND_LIMIT: i64 = 20;
-const HMAC_KEY: &[u8] = b"fission-rev-autopilot-alibi-v1-demo-key";
+const DEMO_SEED: [u8; 32] = [
+    0x66, 0x69, 0x73, 0x73, 0x69, 0x6f, 0x6e, 0x2d, // fission-
+    0x72, 0x65, 0x76, 0x2d, 0x61, 0x75, 0x74, 0x6f, // rev-auto
+    0x70, 0x69, 0x6c, 0x6f, 0x74, 0x2d, 0x64, 0x65, // pilot-de
+    0x6d, 0x6f, 0x2d, 0x6b, 0x65, 0x79, 0x2d, 0x31, // mo-key-1
+];
+
+fn derive_hmac_key(seed: &[u8; 32]) -> [u8; 32] {
+    let mut buf = b"fission-rev-autopilot-alibi-hmac-key-v2".to_vec();
+    buf.extend_from_slice(seed);
+    sha256::sha256(&buf)
+}
+
+fn key_id(key: &[u8; 32]) -> [u8; 32] {
+    let mut buf = b"fission-rev-autopilot-alibi-key-id-v1".to_vec();
+    buf.extend_from_slice(key);
+    sha256::sha256(&buf)
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Action {
@@ -235,12 +253,17 @@ fn chain_hashes(actions: &[Action]) -> (Vec<[u8; 32]>, [u8; 32]) {
     (hashes, prev)
 }
 
-fn emit_cert(actions: &[Action]) {
+fn emit_cert(actions: &[Action], key: &[u8; 32], key_source: &str, key_file: Option<&str>) {
     validate_actions(actions);
     let (hashes, head) = chain_hashes(actions);
-    let sig = hmac_sha256(HMAC_KEY, &head);
+    let sig = hmac_sha256(key, &head);
     println!("alibi_scheme sha256_hash_chain_hmac_sha256");
-    println!("alibi_key demo_domain_key_v1");
+    println!("alibi_key hmac_sha256_v2");
+    println!("alibi_key_source {key_source}");
+    println!("alibi_key_id {}", hex(&key_id(key)));
+    if let Some(path) = key_file {
+        println!("alibi_key_file {path}");
+    }
     println!("alibi_events {}", actions.len());
     println!("alibi_scenarios 4");
     println!("alibi_unsafe_commits 0");
@@ -256,14 +279,24 @@ fn emit_cert(actions: &[Action]) {
     println!("alibi_verify 1");
 }
 
-fn build_from_log(path: &str) {
+fn build_from_log(path: &str, opts: &keymaterial::KeyOptions) {
     let text = fs::read_to_string(path)
         .unwrap_or_else(|e| die(&format!("read kernel log {path}: {e}")));
     let actions = parse_kernel_log(&text);
-    emit_cert(&actions);
+    let (seed, source) = keymaterial::resolve_seed(DEMO_SEED, opts)
+        .unwrap_or_else(|e| die(&format!("key material: {e}")));
+    let key = derive_hmac_key(&seed);
+    let mut key_file_out: Option<String> = None;
+    if source == keymaterial::SOURCE_RANDOM {
+        let kp = opts.key_file.clone().unwrap_or_else(|| format!("{path}.alibi.key"));
+        keymaterial::write_secret_hex(&kp, &key)
+            .unwrap_or_else(|e| die(&format!("persist alibi key: {e}")));
+        key_file_out = Some(kp);
+    }
+    emit_cert(&actions, &key, source, key_file_out.as_deref());
 }
 
-fn verify_cert(path: &str) {
+fn verify_cert(path: &str, opts: &keymaterial::KeyOptions) {
     let text = fs::read_to_string(path)
         .unwrap_or_else(|e| die(&format!("read certificate {path}: {e}")));
     let mut actions: Vec<Action> = Vec::new();
@@ -271,6 +304,8 @@ fn verify_cert(path: &str) {
     let mut head: Option<String> = None;
     let mut sig: Option<String> = None;
     let mut scheme: Option<String> = None;
+    let mut cert_key_source: Option<String> = None;
+    let mut cert_key_id: Option<String> = None;
     let mut verify_line = false;
     for line in text.lines() {
         let parts: Vec<&str> = line.split_whitespace().collect();
@@ -283,6 +318,18 @@ fn verify_cert(path: &str) {
                     die("bad alibi_scheme line");
                 }
                 scheme = Some(parts[1].to_string());
+            }
+            "alibi_key_source" => {
+                if parts.len() != 2 {
+                    die("bad alibi_key_source line");
+                }
+                cert_key_source = Some(parts[1].to_string());
+            }
+            "alibi_key_id" => {
+                if parts.len() != 2 {
+                    die("bad alibi_key_id line");
+                }
+                cert_key_id = Some(parts[1].to_string());
             }
             "alibi_action" => {
                 if parts.len() != 3 {
@@ -369,14 +416,51 @@ fn verify_cert(path: &str) {
     if head.as_deref() != Some(head_hex.as_str()) {
         die("alibi_chain_head mismatch");
     }
-    let sig_hex = hex(&hmac_sha256(HMAC_KEY, &computed_head));
-    if sig.as_deref() != Some(sig_hex.as_str()) {
-        die("alibi_signature mismatch");
-    }
+    // Resolve the verification key. Deterministic fixtures use the explicit
+    // seed flags; random runs use the persisted --key-file (fail closed if absent).
+    let key_source_out = if let Some(kp) = opts.key_file.as_deref() {
+        let key = keymaterial::read_key_file(kp)
+            .unwrap_or_else(|e| die(&format!("read alibi key file: {e}")));
+        let computed_id = hex(&key_id(&key));
+        if cert_key_id.as_deref() != Some(computed_id.as_str()) {
+            die("alibi_key_id mismatch");
+        }
+        let sig_hex = hex(&hmac_sha256(&key, &computed_head));
+        if sig.as_deref() != Some(sig_hex.as_str()) {
+            die("alibi_signature mismatch");
+        }
+        cert_key_source.clone().unwrap_or_else(|| "file".to_string())
+    } else if opts.demo_keys || opts.seed_file.is_some() {
+        let (seed, source) = keymaterial::resolve_seed(DEMO_SEED, opts)
+            .unwrap_or_else(|e| die(&format!("key material: {e}")));
+        if let Some(cs) = cert_key_source.as_deref() {
+            if cs != source {
+                die(&format!("alibi_key_source mismatch: cert={cs} verifier={source}"));
+            }
+        } else {
+            die("missing alibi_key_source");
+        }
+        let key = derive_hmac_key(&seed);
+        let computed_id = hex(&key_id(&key));
+        if cert_key_id.as_deref() != Some(computed_id.as_str()) {
+            die("alibi_key_id mismatch");
+        }
+        let sig_hex = hex(&hmac_sha256(&key, &computed_head));
+        if sig.as_deref() != Some(sig_hex.as_str()) {
+            die("alibi_signature mismatch");
+        }
+        source.to_string()
+    } else {
+        die("verify requires --key-file PATH or --demo-keys/--key-seed-file PATH");
+    };
     if !verify_line {
         die("alibi_verify is not 1");
     }
+    let sig_hex = sig.unwrap_or_default();
     println!("alibi_scheme sha256_hash_chain_hmac_sha256");
+    println!("alibi_key hmac_sha256_v2");
+    println!("alibi_key_source {key_source_out}");
+    println!("alibi_key_id {}", cert_key_id.unwrap_or_default());
     println!("alibi_events {}", actions.len());
     println!("alibi_scenarios 4");
     println!("alibi_unsafe_commits 0");
@@ -390,11 +474,15 @@ fn verify_cert(path: &str) {
 fn main() {
     let args: Vec<String> = env::args().collect();
     if args.len() < 3 {
-        die("usage: autopilot_alibi build <kernel.log> | verify <certificate>");
+        die("usage: autopilot_alibi build <kernel.log> [--key-file PATH | --demo-keys | --key-seed-file PATH] | verify <certificate> [--key-file PATH | --demo-keys | --key-seed-file PATH]");
     }
-    match args[1].as_str() {
-        "build" => build_from_log(&args[2]),
-        "verify" => verify_cert(&args[2]),
+    let parsed = keymaterial::parse_cli(&args[1..]).unwrap_or_else(|e| die(&format!("{e}")));
+    if parsed.positional.len() != 2 {
+        die("usage: autopilot_alibi build <kernel.log> | verify <certificate> [key flags]");
+    }
+    match parsed.positional[0].as_str() {
+        "build" => build_from_log(&parsed.positional[1], &parsed.key),
+        "verify" => verify_cert(&parsed.positional[1], &parsed.key),
         other => die(&format!("unknown command: {other}")),
     }
 }

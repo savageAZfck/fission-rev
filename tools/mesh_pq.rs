@@ -5,6 +5,7 @@
 // lost-link reconciliation.
 #[path = "sha256.rs"]
 mod sha256;
+mod keymaterial;
 use sha256::{hex, sha256};
 
 const SHARDS: usize = 5;
@@ -76,13 +77,39 @@ fn proposal_message(epoch: u64, proposal: &[u8; 32]) -> Vec<u8> {
     m
 }
 
+const DEMO_SEED: [u8; 32] = [
+    0x66, 0x69, 0x73, 0x73, 0x69, 0x6f, 0x6e, 0x2d, // fission-
+    0x72, 0x65, 0x76, 0x2d, 0x6d, 0x65, 0x73, 0x68, // rev-mesh
+    0x2d, 0x64, 0x65, 0x6d, 0x6f, 0x2d, 0x6b, 0x65, // -demo-ke
+    0x79, 0x2d, 0x73, 0x65, 0x65, 0x64, 0x2d, 0x31, // y-seed-1
+];
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() < 2 {
-        eprintln!("usage: mesh_pq <run.log>");
+    let parsed = match keymaterial::parse_cli(&args[1..]) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("mesh_pq: {e}");
+            std::process::exit(2);
+        }
+    };
+    if parsed.positional.len() != 1 {
+        eprintln!("usage: mesh_pq <run.log> [--demo-keys | --key-seed-file PATH]");
         std::process::exit(2);
     }
-    let text = std::fs::read_to_string(&args[1]).expect("read run log");
+    if let Err(e) = keymaterial::reject_unused_key_file(&parsed.key, "mesh_pq") {
+        eprintln!("{e}");
+        std::process::exit(2);
+    }
+    let (root_seed, key_source) = match keymaterial::resolve_seed(DEMO_SEED, &parsed.key) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("mesh_pq: {e}");
+            std::process::exit(1);
+        }
+    };
+    let key_id = sha256(&[b"fission-rev-mesh-pq-key-id-v1".as_slice(), root_seed.as_slice()].concat());
+    let text = std::fs::read_to_string(&parsed.positional[0]).expect("read run log");
     let mut states = vec![vec![-1i64; LANES]; SHARDS];
     let mut seen = vec![vec![false; LANES]; SHARDS];
     let mut total = 0usize;
@@ -135,8 +162,11 @@ fn main() {
     let mut keys = Vec::new();
     let mut votes = Vec::new();
     for k in 0..SHARDS {
-        let seed = format!("fission-rev-mesh-pq-shard-{k}-seed");
-        let kp = keygen(seed.as_bytes());
+        let mut seed_in = b"fission-rev-mesh-pq-shard-seed-v2".to_vec();
+        seed_in.extend_from_slice(&root_seed);
+        seed_in.extend_from_slice(&(k as u32).to_le_bytes());
+        let shard_seed = sha256(&seed_in);
+        let kp = keygen(&shard_seed);
         let (proposal, msg) = if k == SHARDS - 1 {
             (forged_proposal, msg_forged.clone())
         } else {
@@ -196,6 +226,8 @@ fn main() {
     let pq_verify = valid_signatures == SHARDS && quorum_reached && seam_ok;
 
     println!("mesh_pq_scheme lamport_sha256_256bit");
+    println!("mesh_pq_key_source {key_source}");
+    println!("mesh_pq_key_id {}", hex(&key_id));
     println!("mesh_pq_shards {SHARDS}");
     println!("mesh_pq_quorum {QUORUM}");
     println!("mesh_pq_epoch {epoch}");

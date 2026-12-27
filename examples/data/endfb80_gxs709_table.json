@@ -1,0 +1,698 @@
+{
+  "kind": "cross_section_table",
+  "format": "NUXS-v2",
+  "dataset_id": "endfb80-gxs709-actinides-full-covariance",
+  "description": "ENDF/B-VIII.0 709-group fission and capture cross sections for ten fuel-cycle actinides, with complete MF33 LB=5 covariance lower triangles (all off-diagonal terms).",
+  "source": "FISPACT-II OECD-NEA ENDFB80data archive, endfb80-n/gxs-709",
+  "source_repository": "https://git.oecd-nea.org/fispact/nuclear_data",
+  "source_url": "https://git.oecd-nea.org/fispact/nuclear_data/-/raw/main/ENDFB80data.tar.bz2",
+  "source_commit": "f8eee1318cbdaaf6ba464f69fb33e70edb50d65d",
+  "source_sha256": "4b70dae1a7bc9df82462b4abc4046e3fcd2d80a35917bcc3028dc94c012a25d4",
+  "source_bytes": 103214535,
+  "license": "CC BY 4.0 (FISPACT-II processed nuclear data, UKAEA/OECD-NEA); ENDF/B-VIII.0 public evaluation (NNDC, US DOE)",
+  "license_url": "https://git.oecd-nea.org/fispact/nuclear_data",
+  "attribution": "FISPACT-II/OECD-NEA ENDF/B-VIII.0 processed 709-group data; ENDF/B-VIII.0 evaluations, NNDC Brookhaven National Laboratory. Derived fixed-point snapshots retain all 709 groups and full covariance lower triangles; no synthetic rows.",
+  "citation": "A. Trkov et al., ENDF/B-VIII.0, Nuclear Data Sheets 148 (2018); FISPACT-II nuclear data archive, https://git.oecd-nea.org/fispact/nuclear_data (commit f8eee13).",
+  "synthetic": false,
+  "groups_per_series": 709,
+  "rows": 14180,
+  "series_count": 20,
+  "nuclides": 10,
+  "covariance_blocks": 28,
+  "covariance_entries": 254968,
+  "covariance_layout": "column-major lower triangle: column j holds rows i=j..G-1; offset = j*G - j*(j-1)/2 + (i-j)",
+  "fixed_point": {
+    "sigma_scale": 65536,
+    "sigma_error_bound_barns": 7.62939453125e-06,
+    "sigma_encoding": "signed i64 raw = round(sigma_barns * 65536), Q16 barns",
+    "uncertainty_ppm_scale": 1,
+    "uncertainty_ppm_error_bound": 0.5,
+    "uncertainty_encoding": "signed i64 raw = round(relative_sigma_ppm) when available; unavailable rows retained with unc_available=0",
+    "covariance_scale": 1073741824,
+    "covariance_error_bound": 4.656612873077393e-10,
+    "covariance_encoding": "signed i64 raw = round(relative_covariance * 2^30); reference f64 retained for measured quantization; diagonal is relative variance, sqrt(diagonal) is relative sigma"
+  },
+  "uncertainty": {
+    "source": "ENDF-6 MF33 LB=5 relative covariance matrices (all lower-triangle terms) for every parsed LIST block; MF3 709-group sigma at 293.6 K",
+    "row_mapping": "Each 709-group row uses the covariance block whose grid covers its geometric log-midpoint and whose containing group has the smallest log energy width; if no block covers the midpoint the row is retained with unc_available=0",
+    "zero_diagonal_policy": "Rows mapped to a zero MF33 diagonal are retained (never dropped) and flagged unc_available=0; zero-diagonal groups are also kept in the stored covariance lower triangles",
+    "propagation_weighting": "1/E lethargy weighting (weight = ln(E_hi/E_lo) over each 709-group interval) applied to the 709-group cross sections; rows assigned to each covariance block are aggregated into that block vector b; variance = b^T C b using the stored fixed-point covariance lower triangle; blocks and series are treated as independent for the combined total",
+    "diagonal_only_comparison": "same weights with only covariance diagonal terms, to show the off-diagonal correlation contribution",
+    "combined_correlated_rel_uncertainty_ppm": 3403.024,
+    "combined_diagonal_only_rel_uncertainty_ppm": 3340.064,
+    "zero_diagonal_rows_retained": 3156,
+    "unmapped_rows_retained": 1079,
+    "unavailable_uncertainty_rows_retained": 4235
+  },
+  "series": [
+    {
+      "nuclide": "U233",
+      "reaction": "fission",
+      "mt": 18,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/U233g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 276,
+      "zero_diagonal_rows": 374,
+      "unmapped_rows": 59,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 53,
+          "grid_points": 54,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 20000000.0,
+          "cov_entries": 1431,
+          "zero_diag_groups": 1
+        },
+        {
+          "block_idx": 1,
+          "cov_groups": 32,
+          "grid_points": 33,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 20000000.0,
+          "cov_entries": 528,
+          "zero_diag_groups": 2
+        },
+        {
+          "block_idx": 2,
+          "cov_groups": 17,
+          "grid_points": 18,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 20000000.0,
+          "cov_entries": 153,
+          "zero_diag_groups": 2
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 6.049,
+      "diagonal_only_rel_uncertainty_ppm": 3.468
+    },
+    {
+      "nuclide": "U233",
+      "reaction": "capture",
+      "mt": 102,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/U233g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 261,
+      "zero_diagonal_rows": 389,
+      "unmapped_rows": 59,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 38,
+          "grid_points": 39,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 20000000.0,
+          "cov_entries": 741,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 94.77,
+      "diagonal_only_rel_uncertainty_ppm": 36.421
+    },
+    {
+      "nuclide": "U234",
+      "reaction": "fission",
+      "mt": 18,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/U234g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 660,
+      "zero_diagonal_rows": 0,
+      "unmapped_rows": 49,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 33,
+          "grid_points": 34,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 30000000.0,
+          "cov_entries": 561,
+          "zero_diag_groups": 0
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 119845.629,
+      "diagonal_only_rel_uncertainty_ppm": 106183.019
+    },
+    {
+      "nuclide": "U234",
+      "reaction": "capture",
+      "mt": 102,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/U234g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 660,
+      "zero_diagonal_rows": 0,
+      "unmapped_rows": 49,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 33,
+          "grid_points": 34,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 30000000.0,
+          "cov_entries": 561,
+          "zero_diag_groups": 0
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 18988.089,
+      "diagonal_only_rel_uncertainty_ppm": 18858.969
+    },
+    {
+      "nuclide": "U235",
+      "reaction": "fission",
+      "mt": 18,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/U235g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 660,
+      "zero_diagonal_rows": 0,
+      "unmapped_rows": 49,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 474,
+          "grid_points": 475,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 2250.0,
+          "cov_entries": 112575,
+          "zero_diag_groups": 0
+        },
+        {
+          "block_idx": 1,
+          "cov_groups": 54,
+          "grid_points": 55,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 30000000.0,
+          "cov_entries": 1485,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 7540.858,
+      "diagonal_only_rel_uncertainty_ppm": 5551.455
+    },
+    {
+      "nuclide": "U235",
+      "reaction": "capture",
+      "mt": 102,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/U235g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 660,
+      "zero_diagonal_rows": 0,
+      "unmapped_rows": 49,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 474,
+          "grid_points": 475,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 2250.0,
+          "cov_entries": 112575,
+          "zero_diag_groups": 0
+        },
+        {
+          "block_idx": 1,
+          "cov_groups": 54,
+          "grid_points": 55,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 30000000.0,
+          "cov_entries": 1485,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 10899.707,
+      "diagonal_only_rel_uncertainty_ppm": 8236.429
+    },
+    {
+      "nuclide": "U236",
+      "reaction": "fission",
+      "mt": 18,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/U236g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 648,
+      "zero_diagonal_rows": 0,
+      "unmapped_rows": 61,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 33,
+          "grid_points": 34,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 19640000.0,
+          "cov_entries": 561,
+          "zero_diag_groups": 0
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 183906.153,
+      "diagonal_only_rel_uncertainty_ppm": 146160.9
+    },
+    {
+      "nuclide": "U236",
+      "reaction": "capture",
+      "mt": 102,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/U236g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 648,
+      "zero_diagonal_rows": 0,
+      "unmapped_rows": 61,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 33,
+          "grid_points": 34,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 19640000.0,
+          "cov_entries": 561,
+          "zero_diag_groups": 0
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 19906.645,
+      "diagonal_only_rel_uncertainty_ppm": 17793.462
+    },
+    {
+      "nuclide": "U238",
+      "reaction": "fission",
+      "mt": 18,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/U238g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 660,
+      "zero_diagonal_rows": 0,
+      "unmapped_rows": 49,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 32,
+          "grid_points": 33,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 20000.0,
+          "cov_entries": 528,
+          "zero_diag_groups": 0
+        },
+        {
+          "block_idx": 1,
+          "cov_groups": 44,
+          "grid_points": 45,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 30000000.0,
+          "cov_entries": 990,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 12344.294,
+      "diagonal_only_rel_uncertainty_ppm": 3571.684
+    },
+    {
+      "nuclide": "U238",
+      "reaction": "capture",
+      "mt": 102,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/U238g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 660,
+      "zero_diagonal_rows": 0,
+      "unmapped_rows": 49,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 32,
+          "grid_points": 33,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 20000.0,
+          "cov_entries": 528,
+          "zero_diag_groups": 0
+        },
+        {
+          "block_idx": 1,
+          "cov_groups": 44,
+          "grid_points": 45,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 30000000.0,
+          "cov_entries": 990,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 10847.614,
+      "diagonal_only_rel_uncertainty_ppm": 6555.413
+    },
+    {
+      "nuclide": "Pu238",
+      "reaction": "fission",
+      "mt": 18,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/Pu238g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 185,
+      "zero_diagonal_rows": 450,
+      "unmapped_rows": 74,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 59,
+          "grid_points": 60,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 16900000.0,
+          "cov_entries": 1770,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 28.592,
+      "diagonal_only_rel_uncertainty_ppm": 19.468
+    },
+    {
+      "nuclide": "Pu238",
+      "reaction": "capture",
+      "mt": 102,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/Pu238g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 275,
+      "zero_diagonal_rows": 385,
+      "unmapped_rows": 49,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 23,
+          "grid_points": 24,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 30000000.0,
+          "cov_entries": 276,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 23.034,
+      "diagonal_only_rel_uncertainty_ppm": 12.843
+    },
+    {
+      "nuclide": "Pu239",
+      "reaction": "fission",
+      "mt": 18,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/Pu239g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 230,
+      "zero_diagonal_rows": 420,
+      "unmapped_rows": 59,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 99,
+          "grid_points": 100,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 20000000.0,
+          "cov_entries": 4950,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 2.966,
+      "diagonal_only_rel_uncertainty_ppm": 0.448
+    },
+    {
+      "nuclide": "Pu239",
+      "reaction": "capture",
+      "mt": 102,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/Pu239g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 230,
+      "zero_diagonal_rows": 420,
+      "unmapped_rows": 59,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 61,
+          "grid_points": 62,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 20000000.0,
+          "cov_entries": 1891,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 16.34,
+      "diagonal_only_rel_uncertainty_ppm": 14.875
+    },
+    {
+      "nuclide": "Pu240",
+      "reaction": "fission",
+      "mt": 18,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/Pu240g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 660,
+      "zero_diagonal_rows": 0,
+      "unmapped_rows": 49,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 51,
+          "grid_points": 52,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 5700.0,
+          "cov_entries": 1326,
+          "zero_diag_groups": 0
+        },
+        {
+          "block_idx": 1,
+          "cov_groups": 38,
+          "grid_points": 39,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 30000000.0,
+          "cov_entries": 741,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 204900.279,
+      "diagonal_only_rel_uncertainty_ppm": 164634.12
+    },
+    {
+      "nuclide": "Pu240",
+      "reaction": "capture",
+      "mt": 102,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/Pu240g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 660,
+      "zero_diagonal_rows": 0,
+      "unmapped_rows": 49,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 51,
+          "grid_points": 52,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 5700.0,
+          "cov_entries": 1326,
+          "zero_diag_groups": 0
+        },
+        {
+          "block_idx": 1,
+          "cov_groups": 38,
+          "grid_points": 39,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 30000000.0,
+          "cov_entries": 741,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 7197.13,
+      "diagonal_only_rel_uncertainty_ppm": 6611.519
+    },
+    {
+      "nuclide": "Pu241",
+      "reaction": "fission",
+      "mt": 18,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/Pu241g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 660,
+      "zero_diagonal_rows": 0,
+      "unmapped_rows": 49,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 74,
+          "grid_points": 75,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 30000000.0,
+          "cov_entries": 2775,
+          "zero_diag_groups": 0
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 14995.692,
+      "diagonal_only_rel_uncertainty_ppm": 14995.692
+    },
+    {
+      "nuclide": "Pu241",
+      "reaction": "capture",
+      "mt": 102,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/Pu241g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 650,
+      "zero_diagonal_rows": 0,
+      "unmapped_rows": 59,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 33,
+          "grid_points": 34,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 20000000.0,
+          "cov_entries": 561,
+          "zero_diag_groups": 0
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 19924.947,
+      "diagonal_only_rel_uncertainty_ppm": 19698.342
+    },
+    {
+      "nuclide": "Am241",
+      "reaction": "fission",
+      "mt": 18,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/Am241g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 301,
+      "zero_diagonal_rows": 359,
+      "unmapped_rows": 49,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 60,
+          "grid_points": 61,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 30000000.0,
+          "cov_entries": 1830,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 426.015,
+      "diagonal_only_rel_uncertainty_ppm": 364.408
+    },
+    {
+      "nuclide": "Am241",
+      "reaction": "capture",
+      "mt": 102,
+      "source_file": "ENDFB80data/endfb80-n/gxs-709/Am241g.asc",
+      "rows_included": 709,
+      "source_groups": 709,
+      "uncertainty_available_rows": 301,
+      "zero_diagonal_rows": 359,
+      "unmapped_rows": 49,
+      "covariance_blocks": [
+        {
+          "block_idx": 0,
+          "cov_groups": 32,
+          "grid_points": 33,
+          "energy_min_ev": 1e-05,
+          "energy_max_ev": 30000000.0,
+          "cov_entries": 528,
+          "zero_diag_groups": 1
+        }
+      ],
+      "correlated_rel_uncertainty_ppm": 19.35,
+      "diagonal_only_rel_uncertainty_ppm": 12.425
+    }
+  ],
+  "provenance": "Real evaluated nuclear data from ENDF/B-VIII.0 via pinned FISPACT-II ENDFB80data.tar.bz2; archive and all ten ENDF-6 source files SHA-256 recorded. No synthetic data; all 709 groups retained for every series and every parsed MF33 LB=5 covariance lower triangle stored in full.",
+  "derivation": "Downloaded ENDFB80data.tar.bz2 (SHA-256 verified), extracted ten gxs-709 ENDF-6 files. Parsed MF3 MT18/102 709-group tables (710 boundaries; terminal zero placeholder excluded as group value) and all leading MF33 LB=5 LIST blocks: N1=N2+G(G+1)/2, grid N2 points, full column-major lower triangle G(G+1)/2. Quantized sigma to Q16 barns, covariance to 2^-30 fixed point, diagonal relative sigma to integer ppm; retained reference f64 values to measure quantization error. All 709 rows retained even when diagonal is zero or no covariance grid covers the midpoint.",
+  "energy_grid_bounds": {
+    "encoding": "per-row f64 lower and upper group boundary in eV; all 20 series use the same 709-group gxs-709 structure",
+    "row_record_bytes": 88
+  },
+  "reaction_scope": {
+    "included_nuclides": [
+      "U233",
+      "U234",
+      "U235",
+      "U236",
+      "U238",
+      "Pu238",
+      "Pu239",
+      "Pu240",
+      "Pu241",
+      "Am241"
+    ],
+    "included_channels": [
+      "fission (MF3/MT18)",
+      "capture (MF3/MT102)"
+    ],
+    "included_group_count_per_series": 709,
+    "covariance": "all parsed ENDF MF33 LB=5 covariance LIST blocks, full lower triangle per block",
+    "not_included_note": "MT16 (n,2n) in these pinned gxs files is pointwise (not a 709-group table), and Pu242/Np237 MT18/MT102 have no MF33 LB=5 covariance LIST blocks; they are not mixed into this 709-group covariance table. No 709-group row is dropped for any included series."
+  },
+  "source_files": [
+    {
+      "path": "ENDFB80data/endfb80-n/gxs-709/U233g.asc",
+      "sha256": "114b9f68b7c948a599dfe99ca7b574036c4756f700c859cd697b0f672f143823",
+      "size_bytes": 1050003,
+      "role": "ENDF-6 709-group fission/capture cross sections and MF33 covariance"
+    },
+    {
+      "path": "ENDFB80data/endfb80-n/gxs-709/U234g.asc",
+      "sha256": "b4eff6a19de6a75d40af75973f2280b6511eb6b6f46365b6811de92dd7f4292d",
+      "size_bytes": 597051,
+      "role": "ENDF-6 709-group fission/capture cross sections and MF33 covariance"
+    },
+    {
+      "path": "ENDFB80data/endfb80-n/gxs-709/U235g.asc",
+      "sha256": "30d61fb63f47c4a83f3337f8f83b08a7cec406a16ad214ceaa8d9a49245539bf",
+      "size_bytes": 18285831,
+      "role": "ENDF-6 709-group fission/capture cross sections and MF33 covariance"
+    },
+    {
+      "path": "ENDFB80data/endfb80-n/gxs-709/U236g.asc",
+      "sha256": "f0febdc98d5760652613dd007fd860615337b0b5bad6c89929f4fe0650229de8",
+      "size_bytes": 611955,
+      "role": "ENDF-6 709-group fission/capture cross sections and MF33 covariance"
+    },
+    {
+      "path": "ENDFB80data/endfb80-n/gxs-709/U238g.asc",
+      "sha256": "01c710eb3d863f7c08b8c22894ad1107aefbb33022b1c527e4bb2838e79b9c56",
+      "size_bytes": 3644838,
+      "role": "ENDF-6 709-group fission/capture cross sections and MF33 covariance"
+    },
+    {
+      "path": "ENDFB80data/endfb80-n/gxs-709/Pu238g.asc",
+      "sha256": "d01b1a966afdd0899df1f67c7e0a8d389e9dade1aa6d246f8fbfd6413110fc55",
+      "size_bytes": 627102,
+      "role": "ENDF-6 709-group fission/capture cross sections and MF33 covariance"
+    },
+    {
+      "path": "ENDFB80data/endfb80-n/gxs-709/Pu239g.asc",
+      "sha256": "8ff7fe4690deeb342806778952885e37e07b38a22d27116cda824dc47a118413",
+      "size_bytes": 1109376,
+      "role": "ENDF-6 709-group fission/capture cross sections and MF33 covariance"
+    },
+    {
+      "path": "ENDFB80data/endfb80-n/gxs-709/Pu240g.asc",
+      "sha256": "d07e760b76bed1fb573523ae359d1d6ec804efdfae8c62eafb79858c32d3a56c",
+      "size_bytes": 748845,
+      "role": "ENDF-6 709-group fission/capture cross sections and MF33 covariance"
+    },
+    {
+      "path": "ENDFB80data/endfb80-n/gxs-709/Pu241g.asc",
+      "sha256": "e58eab95825cfea87dc26caaafb0bf39c79e1af2a19332971f7cfe7d8fbb4bdd",
+      "size_bytes": 495639,
+      "role": "ENDF-6 709-group fission/capture cross sections and MF33 covariance"
+    },
+    {
+      "path": "ENDFB80data/endfb80-n/gxs-709/Am241g.asc",
+      "sha256": "467c6c588c8ac0ca90a17955a6692df96baeb6ff82fe522b54fb55e046dc3b32",
+      "size_bytes": 682263,
+      "role": "ENDF-6 709-group fission/capture cross sections and MF33 covariance"
+    },
+    {
+      "path": "ENDFB80data.tar.bz2",
+      "sha256": "4b70dae1a7bc9df82462b4abc4046e3fcd2d80a35917bcc3028dc94c012a25d4",
+      "size_bytes": 103214535,
+      "role": "FISPACT-II ENDF/B-VIII.0 nuclear data archive"
+    }
+  ],
+  "size_bytes": 5346040,
+  "sha256": "ad78c2b1454f823aeb6248ae5e493b8c430deb03467b4145e60c51a34409838f"
+}

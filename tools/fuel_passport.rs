@@ -6,6 +6,7 @@
 // deterministic reconciliation.
 #[path = "sha256.rs"]
 mod sha256;
+mod keymaterial;
 use sha256::{hex, sha256};
 
 const ASSEMBLIES: usize = 8;
@@ -58,13 +59,40 @@ fn unique(values: &[i64; ASSEMBLIES]) -> bool {
     true
 }
 
+const DEMO_SEED: [u8; 32] = [
+    0x66, 0x69, 0x73, 0x73, 0x69, 0x6f, 0x6e, 0x2d, // fission-
+    0x72, 0x65, 0x76, 0x2d, 0x70, 0x61, 0x73, 0x73, // rev-pass
+    0x70, 0x6f, 0x72, 0x74, 0x2d, 0x64, 0x65, 0x6d, // port-dem
+    0x6f, 0x2d, 0x73, 0x65, 0x65, 0x64, 0x2d, 0x31, // o-seed-1
+];
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() < 2 {
-        eprintln!("usage: fuel_passport <run.log>");
+    let parsed = match keymaterial::parse_cli(&args[1..]) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("fuel_passport: {e}");
+            std::process::exit(2);
+        }
+    };
+    if parsed.positional.len() != 1 {
+        eprintln!("usage: fuel_passport <run.log> [--demo-keys | --key-seed-file PATH]");
         std::process::exit(2);
     }
-    let text = std::fs::read_to_string(&args[1]).expect("read run log");
+    if let Err(e) = keymaterial::reject_unused_key_file(&parsed.key, "fuel_passport") {
+        eprintln!("{e}");
+        std::process::exit(2);
+    }
+    let (seed, key_source) = match keymaterial::resolve_seed(DEMO_SEED, &parsed.key) {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("fuel_passport: {e}");
+            std::process::exit(1);
+        }
+    };
+    let key_id = sha256(&[b"fission-rev-fuel-passport-key-id-v1".as_slice(), seed.as_slice()].concat());
+    let session_salt = sha256(&[b"fission-rev-fuel-passport-session-salt-v1".as_slice(), seed.as_slice()].concat());
+    let text = std::fs::read_to_string(&parsed.positional[0]).expect("read run log");
     let mut fp = [-1i64; ASSEMBLIES];
     let mut stage = [-1i64; ASSEMBLIES];
     let mut seal = [-1i64; ASSEMBLIES];
@@ -120,7 +148,11 @@ fn main() {
         out
     };
 
-    let (root, certs) = build_chain(&fp, &stage_idx, &seal);
+    let (base_root, certs) = build_chain(&fp, &stage_idx, &seal);
+    let mut salted_in = b"fission-rev-fuel-passport-root-v2".to_vec();
+    salted_in.extend_from_slice(&session_salt);
+    salted_in.extend_from_slice(&base_root);
+    let root = sha256(&salted_in);
     let lifecycle_ok = stage_idx.iter().all(|s| *s == STAGES.len() - 1);
     let unique_fp = unique(&fp);
 
@@ -156,10 +188,17 @@ fn main() {
             reconciled = *value;
         }
     }
-    let lost_link_reconcile = reconciled == root;
+    let mut reconciled_in = b"fission-rev-fuel-passport-root-v2".to_vec();
+    reconciled_in.extend_from_slice(&session_salt);
+    reconciled_in.extend_from_slice(&reconciled);
+    let reconciled_root = sha256(&reconciled_in);
+    let lost_link_reconcile = reconciled_root == root;
 
     let offline_verify = lifecycle_ok && unique_fp && root != [0u8; 32] && lost_link_reconcile;
     println!("passport_assemblies {ASSEMBLIES}");
+    println!("passport_key_source {key_source}");
+    println!("passport_key_id {}", hex(&key_id));
+    println!("passport_session_salt_sha256 {}", hex(&session_salt));
     println!("passport_lifecycle_stages {}", STAGES.len());
     println!("passport_lifecycle_ok {}", if lifecycle_ok { 1 } else { 0 });
     println!("passport_unique_fingerprints {}", if unique_fp { 1 } else { 0 });

@@ -4,7 +4,9 @@ echo "== prove_redteam_twin =="
 
 [ -x "$ROOT/build/gen_redteam_twin" ] || rustc -O "$ROOT/tools/gen_redteam_twin.rs" -o "$ROOT/build/gen_redteam_twin"
 "$ROOT/build/gen_redteam_twin" "$ROOT" > /dev/null
-[ -x "$ROOT/build/redteam_sign" ] || rustc -O "$ROOT/tools/redteam_sign.rs" -o "$ROOT/build/redteam_sign"
+if [ ! -x "$ROOT/build/redteam_sign" ] || [ "$ROOT/tools/redteam_sign.rs" -nt "$ROOT/build/redteam_sign" ] || [ "$ROOT/tools/sha256.rs" -nt "$ROOT/build/redteam_sign" ] || [ "$ROOT/tools/keymaterial.rs" -nt "$ROOT/build/redteam_sign" ]; then
+  rustc -O "$ROOT/tools/redteam_sign.rs" -o "$ROOT/build/redteam_sign"
+fi
 
 check_kernel src/redteam_twin.cy "$ART/logs/redteam_check.log"
 revcheck_kernel src/redteam_twin.cy "$ART/logs/redteam_revcheck.log"
@@ -37,8 +39,9 @@ grep -E '^(twin_|scenario_|attack_|worst_|countermeasure_|risk_|repair_|state |s
 diff -u "$ART/logs/redteam_replay_a.txt" "$ART/logs/redteam_replay_b.txt" > "$ART/logs/redteam_replay.diff" || fail "redteam twin replay is not deterministic"
 echo "PASS redteam_twin deterministic replay: two runs match"
 
-"$ROOT/build/redteam_sign" "$log" > "$ART/logs/redteam_sign.log" 2>&1 || fail "redteam_sign failed"
+"$ROOT/build/redteam_sign" "$log" --demo-keys > "$ART/logs/redteam_sign.log" 2>&1 || fail "redteam_sign failed"
 slog="$ART/logs/redteam_sign.log"
+assert_line "$slog" "repair_key_source demo"
 assert_line "$slog" "repair_paths_scanned 32"
 assert_line "$slog" "repair_worst_fault 1"
 assert_line "$slog" "repair_worst_zone 2"
@@ -49,10 +52,30 @@ assert_line "$slog" "repair_signature_valid 1"
 assert_line "$slog" "repair_replay_deterministic 1"
 assert_line "$slog" "repair_tamper_rejected 1"
 assert_line "$slog" "result ok"
-for key in repair_chain_sha256 repair_transcript_sha256 repair_signature_hmac_sha256; do
+for key in repair_chain_sha256 repair_transcript_sha256 repair_signature_hmac_sha256 repair_key_id; do
   grep -Eq "^${key} [0-9a-f]{64}$" "$slog" || fail "missing/bad $key in redteam sign log"
 done
 echo "PASS redteam_sign: signed repair transcript, HMAC-SHA256 valid, tamper rejected"
+
+# Demo fixture replay is deterministic; default key source must be fresh CSPRNG.
+"$ROOT/build/redteam_sign" "$log" --demo-keys > "$ART/logs/redteam_sign_demo2.log" 2>&1 || fail "redteam_sign demo replay failed"
+cmp -s "$slog" "$ART/logs/redteam_sign_demo2.log" || fail "demo redteam_sign replay is not deterministic"
+"$ROOT/build/redteam_sign" "$log" > "$ART/logs/redteam_sign_rand1.log" 2>&1 || fail "random redteam_sign 1 failed"
+"$ROOT/build/redteam_sign" "$log" > "$ART/logs/redteam_sign_rand2.log" 2>&1 || fail "random redteam_sign 2 failed"
+assert_line "$ART/logs/redteam_sign_rand1.log" "repair_key_source random"
+assert_line "$ART/logs/redteam_sign_rand1.log" "repair_signature_valid 1"
+assert_line "$ART/logs/redteam_sign_rand1.log" "repair_replay_deterministic 1"
+assert_line "$ART/logs/redteam_sign_rand1.log" "repair_tamper_rejected 1"
+assert_line "$ART/logs/redteam_sign_rand1.log" "result ok"
+rk1="$(awk '/^repair_key_id /{print $2}' "$ART/logs/redteam_sign_rand1.log")"
+rk2="$(awk '/^repair_key_id /{print $2}' "$ART/logs/redteam_sign_rand2.log")"
+[ -n "$rk1" ] && [ -n "$rk2" ] && [ "$rk1" != "$rk2" ] || fail "default redteam_sign keys repeated"
+printf '0123456789abcdef0123456789abcdef' > "$ART/logs/redteam_seed.raw"
+"$ROOT/build/redteam_sign" "$log" --key-seed-file "$ART/logs/redteam_seed.raw" > "$ART/logs/redteam_sign_ext1.log" 2>&1 || fail "external redteam_sign 1 failed"
+"$ROOT/build/redteam_sign" "$log" --key-seed-file "$ART/logs/redteam_seed.raw" > "$ART/logs/redteam_sign_ext2.log" 2>&1 || fail "external redteam_sign 2 failed"
+assert_line "$ART/logs/redteam_sign_ext1.log" "repair_key_source external"
+cmp -s "$ART/logs/redteam_sign_ext1.log" "$ART/logs/redteam_sign_ext2.log" || fail "external redteam_sign seed is not deterministic"
+echo "PASS redteam_sign key sources: OS-CSPRNG default, demo fixture replay, external seed fixture"
 
 # A tampered run log must fail validation.
 sed 's/^repair_claim risk_reduction 715$/repair_claim risk_reduction 714/' "$log" > "$ART/logs/redteam_tampered.log"

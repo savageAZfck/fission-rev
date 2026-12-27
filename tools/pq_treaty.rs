@@ -4,6 +4,7 @@
 // Public outputs contain only hashes, counts, and verdicts; secret preimages
 // and the reference template never appear in public output.
 mod sha256;
+mod keymaterial;
 use sha256::{hex, sha256};
 
 const PK_MAGIC: &str = "FISSION-PQ-LAMPORT-SHA256-PK-V1";
@@ -28,18 +29,6 @@ fn parse_hex32(s: &str) -> [u8; 32] {
         let hi = (b[2 * i] as char).to_digit(16).expect("hex") as u8;
         let lo = (b[2 * i + 1] as char).to_digit(16).expect("hex") as u8;
         out[i] = (hi << 4) | lo;
-    }
-    out
-}
-
-fn parse_seed_hex(s: &str) -> Vec<u8> {
-    let b = s.as_bytes();
-    assert!(b.len() == 64 && b.len() % 2 == 0, "seed must be 64 hex chars");
-    let mut out = Vec::with_capacity(32);
-    for i in 0..32 {
-        let hi = (b[2 * i] as char).to_digit(16).expect("hex") as u8;
-        let lo = (b[2 * i + 1] as char).to_digit(16).expect("hex") as u8;
-        out.push((hi << 4) | lo);
     }
     out
 }
@@ -88,10 +77,16 @@ fn message_digest(msg: &[u8]) -> [u8; 32] {
     domain(&[b"fission-rev-pq-message-v1", msg])
 }
 
-fn keygen(seed_hex: &str, prefix: &str) {
-    let seed = parse_seed_hex(seed_hex);
-    let seed_sha = sha256(&seed);
-    let (sk0, sk1, pk0, pk1) = generate(&seed);
+const DEMO_SEED: [u8; 32] = [
+    0x66, 0x69, 0x73, 0x73, 0x69, 0x6f, 0x6e, 0x2d, // fission-
+    0x72, 0x65, 0x76, 0x2d, 0x70, 0x71, 0x2d, 0x64, // rev-pq-d
+    0x65, 0x6d, 0x6f, 0x2d, 0x6b, 0x65, 0x79, 0x2d, // emo-key-
+    0x73, 0x65, 0x65, 0x64, 0x2d, 0x30, 0x31, 0x21, // seed-01!
+];
+
+fn keygen(seed: &[u8; 32], source: &str, prefix: &str) {
+    let seed_sha = sha256(seed);
+    let (sk0, sk1, pk0, pk1) = generate(seed);
     let pk_sha = pk_digest(&pk0, &pk1);
     let mut pk = String::new();
     pk.push_str(PK_MAGIC);
@@ -123,6 +118,7 @@ fn keygen(seed_hex: &str, prefix: &str) {
     println!("keygen_ok 1");
     println!("pk_lines {}", 2 + 2 * BITS);
     println!("pk_sha256 {}", hex(&pk_sha));
+    println!("key_source {source}");
     println!("seed_sha256 {}", hex(&seed_sha));
     println!("pk_file {pk_path}");
     println!("sk_file {sk_path}");
@@ -387,39 +383,68 @@ fn chain_verify(path: &str) -> bool {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() < 2 {
+    let parsed = match keymaterial::parse_cli(&args[1..]) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("pq_treaty: {e}");
+            std::process::exit(2);
+        }
+    };
+    let pos = &parsed.positional;
+    if pos.is_empty() {
         eprintln!("usage: pq_treaty <keygen|sign|verify|chain> ...");
         std::process::exit(2);
     }
-    match args[1].as_str() {
+    let no_key_flags = |cmd: &str| -> bool {
+        if parsed.key.demo_keys || parsed.key.seed_file.is_some() || parsed.key.key_file.is_some() {
+            eprintln!("pq_treaty {cmd}: key flags only apply to keygen");
+            return false;
+        }
+        true
+    };
+    match pos[0].as_str() {
         "keygen" => {
-            if args.len() != 4 {
-                eprintln!("usage: pq_treaty keygen <seed_hex> <out_prefix>");
+            if pos.len() != 2 {
+                eprintln!("usage: pq_treaty keygen <out_prefix> [--demo-keys | --key-seed-file PATH]");
                 std::process::exit(2);
             }
-            keygen(&args[2], &args[3]);
+            if let Err(e) = keymaterial::reject_unused_key_file(&parsed.key, "pq_treaty keygen") {
+                eprintln!("{e}");
+                std::process::exit(2);
+            }
+            let (seed, source) = match keymaterial::resolve_seed(DEMO_SEED, &parsed.key) {
+                Ok(v) => v,
+                Err(e) => {
+                    eprintln!("pq_treaty keygen: {e}");
+                    std::process::exit(1);
+                }
+            };
+            keygen(&seed, source, &pos[1]);
         }
         "sign" => {
-            if args.len() != 5 {
+            if pos.len() != 4 || !no_key_flags("sign") {
                 eprintln!("usage: pq_treaty sign <sk_file> <message_file> <sig_file>");
                 std::process::exit(2);
             }
-            sign(&args[2], &args[3], &args[4]);
+            sign(&pos[1], &pos[2], &pos[3]);
         }
         "verify" => {
-            if args.len() != 5 {
+            if pos.len() != 4 || !no_key_flags("verify") {
                 eprintln!("usage: pq_treaty verify <pk_file> <message_file> <sig_file>");
                 std::process::exit(2);
             }
-            if !verify(&args[2], &args[3], &args[4]) {
+            if !verify(&pos[1], &pos[2], &pos[3]) {
                 std::process::exit(1);
             }
         }
         "chain" => {
-            if args.len() == 4 && args[2] == "build" {
-                chain_build(&args[3]);
-            } else if args.len() == 4 && args[2] == "verify" {
-                if !chain_verify(&args[3]) {
+            if !no_key_flags("chain") {
+                std::process::exit(2);
+            }
+            if pos.len() == 3 && pos[1] == "build" {
+                chain_build(&pos[2]);
+            } else if pos.len() == 3 && pos[1] == "verify" {
+                if !chain_verify(&pos[2]) {
                     std::process::exit(1);
                 }
             } else {

@@ -21,11 +21,12 @@ for kind in fp stage seal; do
 done
 echo "PASS fuel_passport kernel: 8 assemblies, 5 lifecycle stages, immutable fingerprints, clone/invalid transition rejected, rewind max|Δ|=0"
 
-if [ ! -x "$ROOT/build/fuel_passport" ] || [ "$ROOT/tools/fuel_passport.rs" -nt "$ROOT/build/fuel_passport" ] || [ "$ROOT/tools/sha256.rs" -nt "$ROOT/build/fuel_passport" ]; then
+if [ ! -x "$ROOT/build/fuel_passport" ] || [ "$ROOT/tools/fuel_passport.rs" -nt "$ROOT/build/fuel_passport" ] || [ "$ROOT/tools/sha256.rs" -nt "$ROOT/build/fuel_passport" ] || [ "$ROOT/tools/keymaterial.rs" -nt "$ROOT/build/fuel_passport" ]; then
   rustc -O "$ROOT/tools/fuel_passport.rs" -o "$ROOT/build/fuel_passport"
 fi
-"$ROOT/build/fuel_passport" "$log" > "$ART/logs/passport_tool.log" 2>&1 || fail "fuel_passport tool failed"
+"$ROOT/build/fuel_passport" "$log" --demo-keys > "$ART/logs/passport_tool.log" 2>&1 || fail "fuel_passport tool failed"
 tlog="$ART/logs/passport_tool.log"
+assert_line "$tlog" "passport_key_source demo"
 assert_line "$tlog" "passport_assemblies 8"
 assert_line "$tlog" "passport_lifecycle_stages 5"
 assert_line "$tlog" "passport_lifecycle_ok 1"
@@ -36,7 +37,28 @@ assert_line "$tlog" "passport_lost_link_reconcile 1"
 assert_line "$tlog" "passport_offline_verify 1"
 assert_line "$tlog" "result ok"
 grep -Eq '^passport_chain_root [0-9a-f]{64}$' "$tlog" || fail "bad passport chain root"
+grep -Eq '^passport_key_id [0-9a-f]{64}$' "$tlog" || fail "bad passport key id"
+grep -Eq '^passport_session_salt_sha256 [0-9a-f]{64}$' "$tlog" || fail "bad passport session salt"
 echo "PASS fuel_passport tool: SHA-256 assembly certs + 5-event lifecycle chain, tamper/clone rejected, offline lost-link reconcile"
+
+# Default key source must be fresh OS-CSPRNG; external seed file must be deterministic.
+"$ROOT/build/fuel_passport" "$log" > "$ART/logs/passport_tool_rand1.log" 2>&1 || fail "random passport 1 failed"
+"$ROOT/build/fuel_passport" "$log" > "$ART/logs/passport_tool_rand2.log" 2>&1 || fail "random passport 2 failed"
+assert_line "$ART/logs/passport_tool_rand1.log" "passport_key_source random"
+assert_line "$ART/logs/passport_tool_rand1.log" "passport_offline_verify 1"
+assert_line "$ART/logs/passport_tool_rand2.log" "passport_key_source random"
+pk1="$(awk '/^passport_key_id /{print $2}' "$ART/logs/passport_tool_rand1.log")"
+pk2="$(awk '/^passport_key_id /{print $2}' "$ART/logs/passport_tool_rand2.log")"
+pr1="$(awk '/^passport_chain_root /{print $2}' "$ART/logs/passport_tool_rand1.log")"
+pr2="$(awk '/^passport_chain_root /{print $2}' "$ART/logs/passport_tool_rand2.log")"
+[ -n "$pk1" ] && [ -n "$pk2" ] && [ "$pk1" != "$pk2" ] || fail "default passport keys repeated"
+[ -n "$pr1" ] && [ -n "$pr2" ] && [ "$pr1" != "$pr2" ] || fail "passport root not bound to fresh session key"
+printf '0123456789abcdef0123456789abcdef' > "$ART/logs/passport_seed.raw"
+"$ROOT/build/fuel_passport" "$log" --key-seed-file "$ART/logs/passport_seed.raw" > "$ART/logs/passport_tool_ext1.log" 2>&1 || fail "external passport 1 failed"
+"$ROOT/build/fuel_passport" "$log" --key-seed-file "$ART/logs/passport_seed.raw" > "$ART/logs/passport_tool_ext2.log" 2>&1 || fail "external passport 2 failed"
+assert_line "$ART/logs/passport_tool_ext1.log" "passport_key_source external"
+cmp -s "$ART/logs/passport_tool_ext1.log" "$ART/logs/passport_tool_ext2.log" || fail "external passport seed is not deterministic"
+echo "PASS fuel_passport key sources: random OS-CSPRNG session key and deterministic external seed"
 
 ane_parity fuel_passport examples/fuel_passport_data.txt examples/fuel_passport_step_vm.cy 0
 verilog_kernel src/fuel_passport.cy passport_step examples/fuel_passport_step.vec examples/fuel_passport_step_vm.cy fuel_passport

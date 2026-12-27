@@ -6,10 +6,11 @@ ifeq ($(strip $(FFMPEG)),)
 FFMPEG := $(firstword $(wildcard $(HOME)/Library/*/*/lib/*/site-packages/imageio_ffmpeg/binaries/ffmpeg-*))
 endif
 
-.PHONY: all build gen fonts demo demo_hq prove prove_core_kinetics prove_xenon_rewind prove_core_revtrain \
+.PHONY: all build gen fonts demo demo_hq demo_frontier_hq prove prove_core_kinetics prove_xenon_rewind prove_core_revtrain \
         prove_treaty_verify prove_reactor_mesh prove_ane_latency prove_verilog prove_demo prove_demo_hq \
         prove_lifetime_rewind prove_nonlinear_multiphysics prove_pq_treaty prove_tomography \
-        prove_autopilot prove_archaeology prove_mesh_pq prove_passport prove_redteam_twin prove_zk_monitor clean
+        prove_autopilot prove_archaeology prove_mesh_pq prove_passport prove_redteam_twin prove_zk_monitor \
+        prove_nuclear_data prove_assurance clean
 
 all: prove
 
@@ -32,8 +33,11 @@ build:
 	rustc -O tools/fuel_passport.rs -o build/fuel_passport
 	rustc -O tools/redteam_sign.rs -o build/redteam_sign
 	rustc -O tools/zk_monitor.rs -o build/zk_monitor
+	rustc -O tools/ingest_nuclear_data.rs -o build/ingest_nuclear_data
+	rustc -O tools/tmr_assurance.rs -o build/tmr_assurance
 	rustc -O demo/render.rs -o build/render
 	rustc -O --edition 2021 demo/render_hq.rs -o build/render_hq
+	rustc -O --edition 2021 demo/render_frontier_hq.rs -o build/render_frontier_hq
 	cd tools/ane_reactor && cargo build --release --offline
 	cd tools/verilog_export && cargo build --release --offline
 	chmod +x tests/*.sh
@@ -64,6 +68,10 @@ demo_hq: build fonts
 	mkdir -p demo
 	FFMPEG="$(FFMPEG)" ./build/render_hq demo/fission_rev_showcase_4k60.mp4
 	@if [ -n "$(FFMPEG)" ]; then FFMPEG="$(FFMPEG)" bash tests/prove_demo_hq.sh; else echo "ffmpeg not found; set FFMPEG"; exit 1; fi
+
+demo_frontier_hq: build fonts
+	mkdir -p demo
+	FRONTIER_WAV_OUT=demo/fission_rev_frontier_4k60_soundtrack.wav FFMPEG="$(FFMPEG)" ./build/render_frontier_hq demo/fission_rev_frontier_4k60.mp4
 
 prove_core_kinetics: build
 	COYOTE="$(COYOTE)" bash tests/prove_core_kinetics.sh
@@ -122,9 +130,16 @@ prove_redteam_twin: build
 prove_zk_monitor: build
 	COYOTE="$(COYOTE)" bash tests/prove_zk_monitor.sh
 
+prove_nuclear_data: build
+	COYOTE="$(COYOTE)" bash tests/prove_nuclear_data.sh
+
+prove_assurance: build
+	COYOTE="$(COYOTE)" bash tests/prove_assurance.sh
+
 prove: prove_core_kinetics prove_xenon_rewind prove_core_revtrain prove_treaty_verify prove_reactor_mesh \
        prove_lifetime_rewind prove_nonlinear_multiphysics prove_pq_treaty prove_tomography \
        prove_autopilot prove_archaeology prove_mesh_pq prove_passport prove_redteam_twin prove_zk_monitor \
+       prove_nuclear_data prove_assurance \
        prove_ane_latency prove_verilog prove_demo_hq demo
 	@echo "ALL FISSION-REV HARNESSES PASS"
 

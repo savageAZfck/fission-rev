@@ -3,8 +3,28 @@
 // scan arithmetic, signs the canonical repair transcript with HMAC-SHA256,
 // and proves tampering or inconsistent claims are rejected.
 mod sha256;
+mod keymaterial;
 use sha256::{hex, sha256};
 use std::collections::BTreeMap;
+
+const DEMO_SEED: [u8; 32] = [
+    0x66, 0x69, 0x73, 0x73, 0x69, 0x6f, 0x6e, 0x2d,
+    0x72, 0x65, 0x76, 0x2d, 0x72, 0x65, 0x64, 0x74,
+    0x65, 0x61, 0x6d, 0x2d, 0x64, 0x65, 0x6d, 0x6f,
+    0x2d, 0x6b, 0x65, 0x79, 0x2d, 0x73, 0x64, 0x31,
+];
+
+fn derive_hmac_key(seed: &[u8; 32]) -> [u8; 32] {
+    let mut buf = b"fission-rev-redteam-repair-hmac-key-v2".to_vec();
+    buf.extend_from_slice(seed);
+    sha256(&buf)
+}
+
+fn key_id(key: &[u8; 32]) -> [u8; 32] {
+    let mut buf = b"fission-rev-redteam-repair-key-id-v1".to_vec();
+    buf.extend_from_slice(key);
+    sha256(&buf)
+}
 
 fn hmac_sha256(key: &[u8], msg: &[u8]) -> [u8; 32] {
     let mut k = [0u8; 64];
@@ -105,11 +125,24 @@ fn verify_tag(transcript: &str, tag: &[u8; 32], key: &[u8]) -> bool {
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if args.len() < 2 {
-        eprintln!("usage: redteam_sign <run.log>");
+    let parsed = keymaterial::parse_cli(&args[1..]).unwrap_or_else(|e| {
+        eprintln!("redteam_sign: {e}");
+        std::process::exit(2);
+    });
+    if parsed.positional.len() != 1 {
+        eprintln!("usage: redteam_sign <run.log> [--demo-keys | --key-seed-file PATH]");
         std::process::exit(2);
     }
-    let text = std::fs::read_to_string(&args[1]).expect("read run log");
+    if let Err(e) = keymaterial::reject_unused_key_file(&parsed.key, "redteam_sign") {
+        eprintln!("{e}");
+        std::process::exit(2);
+    }
+    let (seed, key_source) = keymaterial::resolve_seed(DEMO_SEED, &parsed.key).unwrap_or_else(|e| {
+        eprintln!("redteam_sign: {e}");
+        std::process::exit(1);
+    });
+    let key = derive_hmac_key(&seed);
+    let text = std::fs::read_to_string(&parsed.positional[0]).expect("read run log");
     let claims = parse_claims(&text).unwrap_or_else(|e| {
         eprintln!("redteam_sign: {e}");
         std::process::exit(1);
@@ -118,21 +151,20 @@ fn main() {
         eprintln!("redteam_sign: invalid repair: {e}");
         std::process::exit(1);
     });
-    let key = b"fission-rev-redteam-repair-signing-key-v1";
-    let tag = hmac_sha256(key, transcript.as_bytes());
+    let tag = hmac_sha256(&key, transcript.as_bytes());
     let digest = sha256(transcript.as_bytes());
-    let valid = verify_tag(&transcript, &tag, key);
+    let valid = verify_tag(&transcript, &tag, &key);
 
     // Tamper a single byte of the signed transcript and prove the tag fails.
     let mut tampered = transcript.clone().into_bytes();
     let idx = tampered.len() / 2;
     tampered[idx] ^= 1;
     let tampered_str = String::from_utf8_lossy(&tampered).into_owned();
-    let tampered_rejected = !verify_tag(&tampered_str, &tag, key);
+    let tampered_rejected = !verify_tag(&tampered_str, &tag, &key);
 
-    // Deterministic replay: hash and sign twice from the same claims.
+    // Same-input replay: hash and sign twice with the same key in this run.
     let t2 = canonical_transcript(&claims).expect("recompute transcript");
-    let tag2 = hmac_sha256(key, t2.as_bytes());
+    let tag2 = hmac_sha256(&key, t2.as_bytes());
     let replay_deterministic = transcript == t2 && tag == tag2;
 
     // Also prove an inconsistent claim set is rejected by validation and a
@@ -154,6 +186,8 @@ fn main() {
     println!("repair_countermeasure_risk {}", get("countermeasure_risk"));
     println!("repair_risk_reduction {}", get("risk_reduction"));
     println!("repair_chain_sha256 {}", hex(&chain));
+    println!("repair_key_source {key_source}");
+    println!("repair_key_id {}", hex(&key_id(&key)));
     println!("repair_transcript_sha256 {}", hex(&digest));
     println!("repair_signature_hmac_sha256 {}", hex(&tag));
     println!(

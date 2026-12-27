@@ -47,16 +47,17 @@ PQ="$ROOT/build/pq_treaty"
 WD="$ART/pq_treaty"
 rm -rf "$WD"
 mkdir -p "$WD"
-seed_a="00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
 seed_b="ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100"
+printf '%s' "$seed_b" > "$WD/seed_b.hex"
 sentinel="FISSION_REF_TEMPLATE_7f3a9c"
 printf 'ref_template=%s;cask=17;seal=1;neutron=12,-5,7,-3;gamma=4,-2,9,1\n' "$sentinel" > "$WD/message.txt"
 printf 'ref_template=%s;cask=17;seal=0;tampered=1\n' "$sentinel" > "$WD/message_tampered.txt"
 printf 'second_message_for_reuse_test\n' > "$WD/message_second.txt"
 
-"$PQ" keygen "$seed_a" "$WD/key_a" > "$WD/keygen_a.log" 2>&1 || fail "pq keygen failed"
+"$PQ" keygen "$WD/key_a" --demo-keys > "$WD/keygen_a.log" 2>&1 || fail "pq keygen failed"
 assert_line "$WD/keygen_a.log" "pq_scheme lamport_sha256"
 assert_line "$WD/keygen_a.log" "keygen_ok 1"
+assert_line "$WD/keygen_a.log" "key_source demo"
 assert_line "$WD/keygen_a.log" "pk_lines 514"
 assert_has "$WD/keygen_a.log" "pk_sha256 "
 need_file "$WD/key_a.pk"
@@ -93,7 +94,8 @@ set -e
 [ "$tamper_sig_rc" -ne 0 ] || fail "tampered signature verified"
 assert_line "$WD/tamper_sig.log" "verify 0"
 
-"$PQ" keygen "$seed_b" "$WD/key_b" > "$WD/keygen_b.log" 2>&1 || fail "second pq keygen failed"
+"$PQ" keygen "$WD/key_b" --key-seed-file "$WD/seed_b.hex" > "$WD/keygen_b.log" 2>&1 || fail "second pq keygen failed"
+assert_line "$WD/keygen_b.log" "key_source external"
 set +e
 "$PQ" verify "$WD/key_b.pk" "$WD/message.txt" "$WD/sig.txt" > "$WD/wrong_key.log" 2>&1
 wrong_key_rc=$?
@@ -131,8 +133,26 @@ set -e
 assert_line "$WD/chain_tampered.log" "chain_verify 0"
 echo "PASS dismantlement chain: 3 linked events head=$head1; tamper rejected rc=$chain_tamper_rc"
 
+# Default keygen must use fresh OS-CSPRNG seeds, not a fixed fixture seed.
+"$PQ" keygen "$WD/key_rand1" > "$WD/keygen_rand1.log" 2>&1 || fail "random pq keygen 1 failed"
+"$PQ" keygen "$WD/key_rand2" > "$WD/keygen_rand2.log" 2>&1 || fail "random pq keygen 2 failed"
+assert_line "$WD/keygen_rand1.log" "key_source random"
+assert_line "$WD/keygen_rand2.log" "key_source random"
+pk_r1="$(awk '/^pk_sha256 /{print $2}' "$WD/keygen_rand1.log")"
+pk_r2="$(awk '/^pk_sha256 /{print $2}' "$WD/keygen_rand2.log")"
+[ -n "$pk_r1" ] && [ -n "$pk_r2" ] || fail "missing random pk_sha256"
+[ "$pk_r1" != "$pk_r2" ] || fail "default keygen reused a deterministic seed"
+if [ "$(stat -f '%Lp' "$WD/key_rand1.sk" 2>/dev/null || stat -c '%a' "$WD/key_rand1.sk")" != "600" ]; then
+  fail "random secret key file is not mode 0600"
+fi
+"$PQ" sign "$WD/key_rand1.sk" "$WD/message.txt" "$WD/sig_rand.txt" > "$WD/sign_rand.log" 2>&1 || fail "random key sign failed"
+"$PQ" verify "$WD/key_rand1.pk" "$WD/message.txt" "$WD/sig_rand.txt" > "$WD/verify_rand.log" 2>&1 || fail "random key verify failed"
+assert_line "$WD/verify_rand.log" "verify 1"
+assert_line "$WD/verify_rand.log" "offline_verify 1"
+echo "PASS pq keygen CSPRNG: random default produces distinct pk_sha256, external seed file deterministic, sign/verify ok"
+
 # Public transcript must contain only hashes/counts/verdicts, never the reference template.
-cat "$WD/keygen_a.log" "$WD/sign.log" "$WD/verify.log" "$WD/chain_build.log" "$WD/chain_verify.log" > "$WD/public.log"
+cat "$WD/keygen_a.log" "$WD/sign.log" "$WD/verify.log" "$WD/chain_build.log" "$WD/chain_verify.log" "$WD/keygen_rand1.log" "$WD/keygen_rand2.log" > "$WD/public.log"
 if grep -Fq "$sentinel" "$WD/public.log" || grep -Eq '^(sk0|sk1) ' "$WD/public.log"; then
   fail "secret/reference material leaked in public output"
 fi

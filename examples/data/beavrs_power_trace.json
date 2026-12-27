@@ -1,0 +1,70 @@
+{
+  "kind": "reactor_trace",
+  "format": "NUTR-v1",
+  "dataset_id": "beavrs-cycle1-cycle2-power-history",
+  "description": "MIT BEAVRS published PWR benchmark measured power history (Cycle 1 and Cycle 2) as day vs percent rated power.",
+  "source": "MIT CRPG BEAVRS benchmark repository, measurements/power_history/power_history.csv",
+  "source_repository": "https://github.com/mit-crpg/BEAVRS",
+  "source_path": "measurements/power_history/power_history.csv",
+  "source_url": "https://raw.githubusercontent.com/mit-crpg/BEAVRS/1ccae04dc3830a5977f08ed7f5f7e1e51ded0d22/measurements/power_history/power_history.csv",
+  "source_commit": "1ccae04dc3830a5977f08ed7f5f7e1e51ded0d22",
+  "source_sha256": "deaad0dfe3184fba1765b316cfd560eb9540ae0c4240130e196c1a1d34865179",
+  "source_bytes": 13095,
+  "license": "MIT",
+  "license_url": "https://github.com/mit-crpg/BEAVRS/blob/master/LICENSE",
+  "attribution": "BEAVRS benchmark measurements, Massachusetts Institute of Technology (MIT), MIT License. Derived snapshot: Cycle 1 and Cycle 2 rows quantized to Q20 fixed point; no synthetic samples.",
+  "citation": "MIT CRPG, BEAVRS: A two-cycle full-core PWR depletion benchmark based on a commercial nuclear power plant, https://github.com/mit-crpg/BEAVRS (commit 1ccae04).",
+  "synthetic": false,
+  "samples": 769,
+  "channels": [
+    {
+      "id": 0,
+      "name": "cycle",
+      "unit": "categorical",
+      "column": "cycle section (1 or 2)",
+      "fixed_point_scale": 1,
+      "error_bound": 0.0
+    },
+    {
+      "id": 1,
+      "name": "day",
+      "unit": "days",
+      "column": "Day",
+      "fixed_point_scale": 1048576,
+      "error_bound": 4.76837158203125e-07
+    },
+    {
+      "id": 2,
+      "name": "percent_rated_power",
+      "unit": "percent rated power",
+      "column": "Percent Rated Power",
+      "fixed_point_scale": 1048576,
+      "error_bound": 4.76837158203125e-07
+    }
+  ],
+  "fixed_point": {
+    "encoding": "raw = round(value * scale), signed i32 raw, reference f64 retained to measure quantization",
+    "scales": [
+      1,
+      1048576,
+      1048576
+    ],
+    "max_abs_error_bounds": [
+      0.0,
+      4.76837158203125e-07,
+      4.76837158203125e-07
+    ]
+  },
+  "derivation": "Parsed Cycle 1 (527 numeric rows) and Cycle 2 (242 numeric rows) from power_history.csv; skipped the non-numeric '101 cooling days' row; quantized cycle/day/percent to Q0/Q20/Q20 signed fixed-point i32 with round-half-up; retained source f64 reference per sample. Both cycles are real published benchmark measurements.",
+  "provenance": "Real open MIT BEAVRS benchmark measured reactor power history; source bytes SHA-256 verified from commit 1ccae04dc3830a5977f08ed7f5f7e1e51ded0d22. No synthetic data.",
+  "source_files": [
+    {
+      "path": "measurements/power_history/power_history.csv",
+      "sha256": "deaad0dfe3184fba1765b316cfd560eb9540ae0c4240130e196c1a1d34865179",
+      "size_bytes": 13095,
+      "role": "measured power history CSV"
+    }
+  ],
+  "size_bytes": 27736,
+  "sha256": "f6d9710c1621a14742e0fdecf1d460ddd0c9ce51309fce9c83d20e543486c20d"
+}
